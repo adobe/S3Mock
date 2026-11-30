@@ -233,12 +233,27 @@ internal class ListObjectVersionsIT : S3TestBase() {
           },
           RequestBody.fromString("newer-version"),
         ).versionId()
-    val deleteMarker =
-      s3Client
-        .deleteObject {
-          it.bucket(bucketName)
-          it.key(key)
-        }.versionId()
+    s3Client
+      .deleteObject {
+        it.bucket(bucketName)
+        it.key(key)
+      }.also {
+        assertThat(it.deleteMarker()).isTrue()
+      }
+
+    val unpaginatedListing =
+      s3Client.listObjectVersions {
+        it.bucket(bucketName)
+      }
+    assertThat(unpaginatedListing.deleteMarkers())
+      .hasSize(1)
+      .extracting("key", "isLatest")
+      .containsExactly(Tuple(key, true))
+    val deleteMarker = requireNotNull(unpaginatedListing.deleteMarkers().single().versionId())
+    assertThat(deleteMarker)
+      .isNotBlank()
+      .isNotEqualTo(olderVersion)
+      .isNotEqualTo(newerVersion)
 
     val firstPage =
       s3Client.listObjectVersions {
