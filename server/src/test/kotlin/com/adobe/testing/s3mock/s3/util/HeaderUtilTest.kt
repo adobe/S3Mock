@@ -15,6 +15,7 @@
  */
 package com.adobe.testing.s3mock.s3.util
 
+import com.adobe.testing.s3mock.common.AwsHttpHeaders.X_AMZ_SDK_CHECKSUM_ALGORITHM
 import com.adobe.testing.s3mock.s3.dto.ChecksumAlgorithm
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.entry
@@ -77,6 +78,51 @@ internal class HeaderUtilTest {
 
     val userMetadata = HeaderUtil.userMetadataFrom(httpHeaders)
     assertThat(userMetadata).containsEntry(X_AMZ_LOWERCASE_HEADER, TEST_VALUE)
+  }
+
+  @Test
+  fun `resolveChecksum uses the checksum calculated for an SDK checksum algorithm`() {
+    val httpHeaders =
+      HttpHeaders().apply {
+        add(X_AMZ_SDK_CHECKSUM_ALGORITHM, "CRC32")
+        add(ChecksumAlgorithm.CRC32.headerName, "header-value")
+      }
+
+    assertThat(resolveChecksum(httpHeaders, "calculated-value"))
+      .isEqualTo("calculated-value" to ChecksumAlgorithm.CRC32)
+  }
+
+  @Test
+  fun `resolveChecksum falls back to the checksum header when nothing was calculated`() {
+    // A plain (not aws-chunked) body has no calculated checksum, but still carries the header.
+    val httpHeaders =
+      HttpHeaders().apply {
+        add(X_AMZ_SDK_CHECKSUM_ALGORITHM, "CRC32")
+        add(ChecksumAlgorithm.CRC32.headerName, "header-value")
+      }
+
+    assertThat(resolveChecksum(httpHeaders, null))
+      .isEqualTo("header-value" to ChecksumAlgorithm.CRC32)
+  }
+
+  @Test
+  fun `resolveChecksum uses the checksum header without an SDK checksum algorithm`() {
+    val httpHeaders = HttpHeaders().apply { add(ChecksumAlgorithm.SHA256.headerName, "header-value") }
+
+    assertThat(resolveChecksum(httpHeaders, null))
+      .isEqualTo("header-value" to ChecksumAlgorithm.SHA256)
+  }
+
+  @Test
+  fun `resolveChecksum keeps the SDK checksum algorithm when there is no checksum value`() {
+    val httpHeaders = HttpHeaders().apply { add(X_AMZ_SDK_CHECKSUM_ALGORITHM, "CRC32") }
+
+    assertThat(resolveChecksum(httpHeaders, null)).isEqualTo(null to ChecksumAlgorithm.CRC32)
+  }
+
+  @Test
+  fun `resolveChecksum returns nothing without checksum headers`() {
+    assertThat(resolveChecksum(HttpHeaders(), null)).isEqualTo(null to null)
   }
 
   companion object {

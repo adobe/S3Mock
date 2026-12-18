@@ -13,7 +13,6 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  */
-
 package com.adobe.testing.s3mock.s3.util
 
 import com.adobe.testing.s3mock.common.AwsHttpHeaders.AWS_CHUNKED
@@ -35,8 +34,9 @@ fun resolveChecksum(
   val fromSdk = HeaderUtil.checksumAlgorithmFromSdk(headers)
   val fromHeader = HeaderUtil.checksumAlgorithmFromHeader(headers)
   return when {
-    fromSdk != null -> calculatedChecksum to fromSdk
+    fromSdk != null && calculatedChecksum != null -> calculatedChecksum to fromSdk
     fromHeader != null -> HeaderUtil.checksumFrom(headers) to fromHeader
+    fromSdk != null -> null to fromSdk
     else -> null to null
   }
 }
